@@ -1171,12 +1171,12 @@ nav{background:#fffffff2;backdrop-filter:blur(14px)}
 
         <p class="muted">Chào mừng đến với hệ thống thông tin Hội đồng nhân dân Phường B'Lao.</p>
 
-        <button class="social" onclick="socialLogin('google')">
+        <button id="googleLogin" class="social hidden" onclick="socialLogin('google')">
             <i class="fa-brands fa-google" style="color:#4285f4"></i>
             Tiếp tục với Google / Gmail
         </button>
 
-        <button class="social facebook" onclick="socialLogin('facebook')">
+        <button id="facebookLogin" class="social facebook hidden" onclick="socialLogin('facebook')">
             <i class="fa-brands fa-facebook"></i>
             Tiếp tục với Facebook
         </button>
@@ -1187,7 +1187,7 @@ nav{background:#fffffff2;backdrop-filter:blur(14px)}
 
             <label for="username">Tên đăng nhập</label>
             <input id="username" required autocomplete="username"
-                placeholder="Nhập tên đăng nhập">
+                placeholder="admin hoặc email quản trị">
 
             <label for="password" style="margin-top:14px">Mật khẩu</label>
             <input id="password" type="password" required
@@ -1370,7 +1370,9 @@ const CONFIG = {
     adminUsername:"admin",
 
     online:true,
-    deploymentReady:false, // đổi thành true sau khi Publish Firestore Rules để kiểm thử với dữ liệu giả
+    deploymentReady:true, // Firebase Config và Firestore Rules đã thiết lập; sẵn sàng kiểm thử.
+    pilotMode:true, // chỉ chuyển false sau khi hoàn tất kiểm thử và được phép vận hành chính thức.
+    socialAuth:{google:false,facebook:false}, // bật riêng sau khi cấu hình nhà cung cấp tương ứng.
     // 23 địa bàn theo danh sách do người dùng cung cấp; đối chiếu thêm khi triển khai.
     areas:["TDP 1", "TDP 2", "TDP 3", "TDP 4", "TDP 5",
         "TDP 6", "TDP 7", "TDP 8", "TDP 9", "TDP 10",
@@ -1651,6 +1653,10 @@ async function adminLogin(event){
 }
 
 async function socialLogin(provider){
+    if(!CONFIG.socialAuth[provider]){
+        message("loginMessage","Phương thức đăng nhập này chưa được kích hoạt.","warning");
+        return;
+    }
     if(!onlineReady){
         message(
             "loginMessage",
@@ -1742,6 +1748,8 @@ async function logout(){
    ========================================================= */
 
 function applyDeploymentConfig(){
+    $("googleLogin").classList.toggle("hidden",!CONFIG.socialAuth.google);
+    $("facebookLogin").classList.toggle("hidden",!CONFIG.socialAuth.facebook);
     document.querySelectorAll("[data-admin-email]").forEach(el=>el.textContent=CONFIG.adminEmail);
     document.querySelectorAll("[data-official-email]").forEach(el=>el.textContent=CONFIG.officialEmail);
     document.querySelectorAll('a[href^="mailto:"]').forEach(el=>{
@@ -1854,7 +1862,11 @@ async function initSystem(){
                 refreshAll();
             },e=>message("systemNotice",e.message,"error"));
 
-        $("systemNotice").innerHTML="";
+        if(CONFIG.pilotMode){
+            message("systemNotice","Hệ thống đang kiểm thử kỹ thuật. Chỉ dùng dữ liệu giả; chưa tiếp nhận thông tin, hồ sơ công dân thật.","warning");
+        }else{
+            $("systemNotice").innerHTML="";
+        }
 
     }catch(e){
         onlineReady=false;
@@ -1914,7 +1926,7 @@ async function submitPetition(event){
         return;
     }
 
-    if(!CONFIG.online && !confirm("Bản thử nghiệm: chỉ nhập dữ liệu giả, không nhập thông tin cá nhân thật. Tiếp tục?")){event.preventDefault();return;}
+    if(CONFIG.pilotMode && !confirm("Hệ thống đang kiểm thử. Tôi xác nhận chỉ gửi dữ liệu giả, không sử dụng thông tin cá nhân thật.")){event.preventDefault();return;}
 
     event.preventDefault();
 
@@ -2013,9 +2025,9 @@ async function submitPetition(event){
         $("submitMessage").innerHTML=`
             <div class="notice success">
                 <strong>
-                    ${CONFIG.online
-                        ?"HỆ THỐNG ĐÃ GHI NHẬN KIẾN NGHỊ"
-                        :"ĐÃ LƯU KIẾN NGHỊ THỬ NGHIỆM"}
+                    ${CONFIG.pilotMode
+                        ?"ĐÃ LƯU KIẾN NGHỊ KIỂM THỬ"
+                        :"HỆ THỐNG ĐÃ GHI NHẬN KIẾN NGHỊ"}
                 </strong>
                 <p>Mã kiến nghị: <strong>${esc(code)}</strong></p>
                 <p>Ngày gửi: ${esc(formatDate(petition.createdAt))}</p>
